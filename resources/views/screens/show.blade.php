@@ -92,11 +92,11 @@
     @if (str_contains($page['slug'], 'report') && in_array($module, ['results', 'analytics', 'schedule', 'seats', 'duties']))
         <x-report-toolbar :type="$module === 'analytics' ? 'results' : $module" :courses="$courses" />
     @endif
+    @if ($role === 'admin' && in_array($wsState['key'] ?? null, ['rooms', 'exams', 'seating', 'invigilation', 'marks', 'reports']))
+        <x-admin-flow :active="$wsState['key']" />
+    @endif
     @if ($role === 'admin' && !in_array($wsState['key'] ?? null, ['exams', 'assistant', 'dashboard', 'settings', 'rooms']))
         @include('ai.toolbar')
-    @endif
-    @if ($role === 'admin' && in_array($wsState['key'] ?? null, ['rooms', 'exams', 'seating']))
-        <x-admin-flow :active="$wsState['key']" />
     @endif
     @if ($role === 'admin' && ($wsState['key'] ?? null) === 'exams')
         @include('backend.exam-hub')

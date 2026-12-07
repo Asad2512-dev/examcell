@@ -104,6 +104,77 @@
   body[data-role="admin"] .admin-flow {
     margin-bottom: 24px;
   }
+  body[data-role="admin"] .duty-request {
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 20px;
+  }
+  body[data-role="admin"] .duty-request-copy {
+    min-width: 0;
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+  body[data-role="admin"] .duty-request .reserve-review {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    padding: 16px;
+    align-items: start;
+  }
+  body[data-role="admin"] .reserve-review > :is(.diff-comparison, .reserve-review-heading, .page-actions, .reserve-rejection-details) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  body[data-role="admin"] .reserve-review .diff-comparison > div {
+    padding: 10px 12px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  body[data-role="admin"] .reserve-review :is(form, p, .field) {
+    margin: 0;
+    min-width: 0;
+  }
+  body[data-role="admin"] .reserve-review .page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  body[data-role="admin"] .reserve-review .btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  body[data-role="admin"] .reserve-review .reserve-form-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  body[data-role="admin"] .reserve-review .reserve-approval {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+  }
+  body[data-role="admin"] .reserve-rejection-details {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  body[data-role="admin"] .reserve-rejection-details summary {
+    cursor: pointer;
+  }
+  body[data-role="admin"] .reserve-rejection-details[open] form {
+    margin-top: 12px;
+  }
+  @media (max-width: 800px) {
+    body[data-role="admin"] .duty-request .reserve-review {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    body[data-role="admin"] .reserve-review .btn {
+      white-space: normal;
+      max-width: 100%;
+    }
+  }
   .admin-flow ol {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -112,7 +183,7 @@
     padding: 0;
     margin: 0;
   }
-  .admin-flow a {
+  .admin-flow li a {
     display: flex;
     align-items: center;
     gap: 12px;

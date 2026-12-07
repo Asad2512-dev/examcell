@@ -28,6 +28,7 @@
             <p>{{ ui_text('admin.copy.your_changes_were_not_saved_correct_the_fields_below_and') }}</p>
         </div>
     @endif
+    <x-admin-flow active="setup" />
     <div class="setup-context">
         <div><span
                 class="eyebrow">{{ ui_text('admin.copy.selected_session') }}</span><strong>{{ $session?->name ?? 'Choose Fall or Spring to begin' }}</strong>

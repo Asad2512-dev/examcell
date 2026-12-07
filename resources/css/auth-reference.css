@@ -563,6 +563,12 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
+.auth-reference .ex-quick-login-description {
+  margin: 0 0 12px;
+  color: var(--ex-muted);
+  font-size: 12px;
+  text-align: center;
+}
 .ex-quick-login-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

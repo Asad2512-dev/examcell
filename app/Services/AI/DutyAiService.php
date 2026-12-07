@@ -24,7 +24,7 @@ class DutyAiService
     public function context(M\Examination $exam): array
     {
         $slots = [];
-        foreach (M\ScheduleEntry::with('examCourse.course')->whereHas('examCourse', fn ($q) => $q->where('examination_id', $exam->id))->orderBy('starts_at')->get() as $e) {
+        foreach (M\ScheduleEntry::with('examCourse.course')->where('starts_at', '>', now())->whereHas('examCourse', fn ($q) => $q->where('examination_id', $exam->id)->whereHas('examination', fn ($e) => $e->where('status', '!=', 'archived')))->orderBy('starts_at')->get() as $e) {
             foreach ($e->allocatedRooms() as $room) {
                 if (! $e->duties()->where('room_id', $room->id)->where('reserve', false)->where('status', 'assigned')->exists()) {
                     $slots[] = ['schedule_entry_id' => $e->id, 'room_id' => $room->id, 'course' => $e->examCourse->course->code, 'starts_at' => $e->starts_at->format('Y-m-d H:i'), 'ends_at' => $e->ends_at->format('Y-m-d H:i'), 'entry' => $e];
@@ -32,6 +32,13 @@ class DutyAiService
             }
         }
         $teachers = M\User::where('role', 'teacher')->where('active', true)->with('teacherProfile')->orderBy('id')->get()->map(fn ($t) => ['id' => $t->id, 'existing_duties' => M\DutyAssignment::where('teacher_id', $t->id)->where('status', 'assigned')->count(), 'max_per_day' => $t->teacherProfile?->max_duties_per_day ?? config('examcell.max_duties_per_day', 2), 'reserve_staff' => (bool) $t->teacherProfile?->reserve])->all();
+        foreach ($slots as &$slot) {
+            $slot['eligible_teacher_ids'] = collect($teachers)->filter(fn ($teacher) => ! $this->duties->blocked($teacher['id'], $slot['entry']))->pluck('id')->all();
+            $slot['existing_daily_load'] = M\DutyAssignment::where('status', 'assigned')
+                ->whereHas('scheduleEntry', fn ($query) => $query->whereDate('starts_at', substr($slot['starts_at'], 0, 10))->whereHas('examCourse.examination', fn ($exam) => $exam->where('status', '!=', 'archived')))
+                ->selectRaw('teacher_id, COUNT(*) AS total')->groupBy('teacher_id')->pluck('total', 'teacher_id')->all();
+        }
+        unset($slot);
 
         return compact('slots', 'teachers');
     }

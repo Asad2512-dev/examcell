@@ -1,0 +1,43 @@
+/* Shared panel rhythm: separate copy from actions without adding empty rows. */
+@media screen {
+  :is(.card, .workspace-disclosure) {
+    --panel-copy-gap: 8px;
+    --panel-action-gap: 12px;
+  }
+
+  :is(.card, .workspace-disclosure) .card-heading p {
+    margin-top: 6px;
+  }
+
+  :is(.card-body, .disclosure-content) > :is(p, ul, ol) + :is(p, ul, ol) {
+    margin-top: var(--panel-copy-gap, 8px);
+  }
+
+  :is(.card-body, .disclosure-content) > :is(p, ul, ol) + :is(form, .page-actions, .form-actions, .btn, .card-link),
+  :is(.card-body, .disclosure-content) > :is(form, .page-actions, .btn) + :is(p, .muted),
+  .card form:not(.form-grid):not(.page-actions) > :is(p, .field) + :is(.btn, .page-actions),
+  .card form:not(.form-grid):not(.page-actions) > .btn + p {
+    margin-top: var(--panel-action-gap, 12px);
+  }
+
+  :is(.card-body, .disclosure-content) > :is(h2, h3, h4) + :is(p, form, .page-actions) {
+    margin-top: var(--panel-copy-gap, 8px);
+  }
+
+  :is(.card, .workspace-disclosure) .page-actions {
+    align-items: center;
+    gap: 10px;
+  }
+
+  :is(.card, .workspace-disclosure) .page-actions > form {
+    margin: 0;
+  }
+
+  :is(.card, .workspace-disclosure) .btn {
+    gap: 8px;
+  }
+
+  :is(.card, .workspace-disclosure) .form-grid > .btn {
+    margin-top: 0;
+  }
+}

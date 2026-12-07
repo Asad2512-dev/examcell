@@ -59,16 +59,27 @@
     @endif
 
     @if ($role === 'admin')
-        <x-disclosure title="Assign one duty manually" description="AI assignment is recommended. Open this only for a specific paper or exception.">
+        @php
+            $assignablePapers = app(\App\Services\AcademicContext::class)->apply(\App\Models\ScheduleEntry::query())
+                ->where('starts_at', '>', now())
+                ->whereHas('examCourse.examination', fn ($exam) => $exam->where('status', '!=', 'archived'))
+                ->with('rooms', 'room', 'examCourse.course')->orderBy('starts_at')->get();
+        @endphp
+        <x-disclosure title="Assign an invigilator" description="Choose a paper, teacher and room, then assign. Repeat for each allocated room. Standby staff provide additional cover." open>
+            @if ($assignablePapers->isEmpty())
+                <div class="card-body"><p>No upcoming papers are available for assignment. Past and archived papers remain in the duty history.</p>
+                    <a class="btn btn-primary" href="/admin/exams?tab=datesheet">Schedule upcoming papers</a>
+                </div>
+            @else
             <div class="card-body"><p><a
-                    href="/admin/records?resource=users">{{ ui_text('examinations.copy.provision_teacher_extra_staff_accounts') }}</a>
+                    href="/admin/teachers">{{ ui_text('examinations.copy.provision_teacher_extra_staff_accounts') }}</a>
                 · <a
                     href="/admin/records?resource=teacher-profiles">{{ ui_text('examinations.copy.configure_reserve_staff_and_workload') }}</a>
             </p>
             <form method="POST" data-route-form="/workflow/duty/" class="form-grid">
                 @csrf
                 <x-form-field><span>{{ ui_text('examinations.copy.paper_rooms') }}</span><select data-route-id required>
-                        @foreach (app(\App\Services\AcademicContext::class)->apply(\App\Models\ScheduleEntry::query())->with('rooms', 'examCourse.course')->get() as $s)
+                        @foreach ($assignablePapers as $s)
                             <option value="{{ $s->id }}">{{ $s->examCourse->course->code }} / {{ $s->room_label }}
                                 / {{ $s->starts_at }}</option>
                         @endforeach
@@ -94,9 +105,10 @@
                     variant="primary" class=""
                     type="submit">{{ ui_text('examinations.copy.check_and_assign') }}</x-button>
             </form></div>
+            @endif
         </x-disclosure>
     @endif
-    <x-card class="" id="cover-requests" @if($uiPendingRequests ?? 0) data-priority-section @endif>
+    <x-card class="" id="cover-requests" :data-priority-section="($uiPendingRequests ?? 0) > 0">
         <h2>{{ ui_text('examinations.copy.48_hour_unavailability_requests') }}</h2>
         <p>{{ ui_text('examinations.copy.submit_at_least_48_hours_before_the_paper_starts_request') }}</p>
         @forelse($dutyRequests as $req)
@@ -175,6 +187,8 @@
                                 {{ ui_text('examinations.copy.no_eligible_reserve_cover_is_currently_proposed_update_t') }}
                             </p>
                         @endif
+                        <details class="reserve-rejection-details">
+                            <summary class="card-link">Reject this request</summary>
                         <form class="reserve-rejection" method="POST"
                             action="/workflow/duty-request/{{ $req->id }}/reject" data-confirm="true"
                             data-confirm-variant="warning"
@@ -193,6 +207,7 @@
                                         :size="15" />{{ ui_text('examinations.copy.reject_request') }}</x-button>
                             </div>
                         </form>
+                        </details>
                     </div>
                 @endif
             </article>

@@ -73,7 +73,7 @@
     @endphp
     @unless (app(\App\Services\AI\AiSettings::class)->keyConfigured())
         <div class="callout callout-warning" role="status">
-            <strong>Offline AI demo mode is active.</strong> Proposals still use the normal validation and approval flow. Add an API key later for cloud-generated responses.
+            <strong>Database assistant mode is active.</strong> Scheduling, seating, duties, reports and record lookups work without an API key using your current data. Review proposals before approval. Spreadsheet imports work offline; scanned images and PDFs require cloud extraction.
         </div>
     @endunless
     @include('ai.command-box', ['from' => 'assistant'])

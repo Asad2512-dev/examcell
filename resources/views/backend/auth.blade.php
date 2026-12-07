@@ -187,13 +187,14 @@
                         @if ($mode === 'login' && config('examcell.quick_role_login'))
                             @php
                                 $quickRoles = [
-                                    ['Super Admin', 'Full system control', 'admin@gmail.com', 'shield'],
+                                    ['Admin', 'Full system control', 'admin@gmail.com', 'shield'],
                                     ['Teacher', 'Courses, marks & duties', 'teacher@gmail.com', 'users'],
                                     ['Student', 'Exams, seats & results', 'student@gmail.com', 'user'],
                                 ];
                             @endphp
                             <section class="ex-quick-login" aria-labelledby="quick-login-title">
-                                <div class="ex-quick-login-heading"><span></span><h3 id="quick-login-title">Quick Role Login</h3><span></span></div>
+                                <div class="ex-quick-login-heading"><span></span><h3 id="quick-login-title">Demo Login</h3><span></span></div>
+                                <p class="ex-quick-login-description">Choose a role to explore its demo workspace.</p>
                                 <div class="ex-quick-login-grid">
                                     @foreach ($quickRoles as [$label, $description, $quickEmail, $icon])
                                         <form method="POST" action="/sign-in" class="ex-quick-login-form">
@@ -201,7 +202,7 @@
                                             <input type="hidden" name="email" value="{{ $quickEmail }}">
                                             <input type="hidden" name="password" value="{{ config('examcell.demo_password') }}">
                                             <input type="hidden" name="remember" value="1">
-                                            <button type="submit" aria-label="Sign in as {{ $label }}">
+                                            <button type="submit" aria-label="Demo login as {{ $label }}" title="{{ $description }}">
                                                 <span class="ex-quick-login-icon"><x-icon :name="$icon" :size="18" /></span>
                                                 <span><strong>{{ $label }}</strong><small>{{ $description }}</small></span>
                                             </button>

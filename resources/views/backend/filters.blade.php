@@ -1,4 +1,9 @@
 <form class="filter-bar" method="GET">
+    @foreach (['tab', 'view', 'exam', 'course_id'] as $filterContext)
+        @if (is_scalar(request($filterContext)) && request()->filled($filterContext))
+            <input type="hidden" name="{{ $filterContext }}" value="{{ request($filterContext) }}">
+        @endif
+    @endforeach
     <div class="filter-controls">
         @if ($module === 'academic')
             <input type="hidden" name="resource" value="{{ $resource }}">

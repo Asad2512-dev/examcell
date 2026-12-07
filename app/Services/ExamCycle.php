@@ -202,7 +202,7 @@ class ExamCycle
 
         return $this->step('exam', 'Create the examination', 'Pick the classes and papers that will sit this exam.', (bool) $done,
             $exam ? $exam->name.' · '.$papers->count().' papers' : '', 'Pick classes and the wizard creates all their papers in one go.',
-            $exam && $papers->isEmpty() ? '/admin/exams/new?exam='.$exam->id : '/admin/exams/new', $exam ? 'Fix papers' : 'Create examination', $issues, 'edit');
+            $done ? '/admin/exams?exam='.$exam->id.'&tab=overview' : ($exam ? '/admin/exams/new?exam='.$exam->id : '/admin/exams/new'), $exam ? 'Review papers' : 'Create examination', $issues, 'edit');
     }
 
     private function dateSheet(?M\Examination $exam): array
@@ -234,16 +234,18 @@ class ExamCycle
 
     private function seatingAndDuties(?M\Examination $exam): array
     {
-        $entries = $exam ? M\ScheduleEntry::whereIn('exam_course_id', $exam->courses()->select('id'))->withCount(['seatingPlan', 'duties'])->get() : collect();
+        $entries = $exam ? M\ScheduleEntry::whereIn('exam_course_id', $exam->courses()->select('id'))->with('rooms', 'room', 'duties')->withCount('seatingPlan')->get() : collect();
         $total = $entries->count();
         $seated = $entries->filter(fn ($e) => $e->seating_plan_count > 0)->count();
-        $covered = $entries->filter(fn ($e) => $e->duties_count > 0)->count();
+        $covered = $entries->filter(fn ($e) => $e->allocatedRooms()->isNotEmpty() && $e->allocatedRooms()->every(
+            fn ($room) => $e->duties->contains(fn ($duty) => $duty->room_id === $room->id && ! $duty->reserve && $duty->status === 'assigned'),
+        ))->count();
         $issues = [];
         if ($total && $seated < $total) {
             $issues[] = $this->issue(($total - $seated).' papers have no seating plan.', '/admin/seating', 'Do seating');
         }
         if ($total && $covered < $total) {
-            $issues[] = $this->issue(($total - $covered).' papers have no invigilator.', '/admin/invigilation', 'Assign invigilators');
+            $issues[] = $this->issue(($total - $covered).' papers still need primary invigilators in every room.', '/admin/invigilation', 'Assign invigilators');
         }
         $done = $total > 0 && $seated === $total && $covered === $total;
 

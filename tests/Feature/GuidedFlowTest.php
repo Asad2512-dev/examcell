@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models as M;
 use App\Services\ExamCycle;
 use App\Services\SchedulingService;
+use App\Services\SeatingService;
 use App\Services\Settings;
 use App\Services\University;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,6 +60,33 @@ class GuidedFlowTest extends TestCase
         $items = collect(app(ExamCycle::class)->readiness($f['exam']->fresh()));
         $this->assertTrue($items->contains(fn ($i) => str_contains($i['text'], 'adds up to 60%')));
         $this->assertTrue($items->contains(fn ($i) => str_contains($i['text'], 'no date and room')));
+    }
+
+    public function test_standby_or_partial_room_cover_does_not_complete_invigilation(): void
+    {
+        $f = $this->fixture();
+        $this->actingAs($f['admin']);
+        app(SchedulingService::class)->schedule($f['ec'], $f['room']->id, '2026-10-14 09:00');
+        $entry = $f['ec']->fresh()->schedule;
+        app(SeatingService::class)->allocate($entry, $f['admin']->id);
+        $duty = M\DutyAssignment::create(['schedule_entry_id' => $entry->id, 'teacher_id' => $f['teacher']->id, 'room_id' => $f['room']->id, 'reserve' => true, 'status' => 'assigned']);
+        $this->assertFalse($this->steps()['seating']['done']);
+        $duty->update(['reserve' => false]);
+        $this->assertTrue($this->steps()['seating']['done']);
+        $entry->rooms()->sync([$f['room']->id, $f['room2']->id]);
+        $this->assertFalse($this->steps()['seating']['done']);
+        M\DutyAssignment::create(['schedule_entry_id' => $entry->id, 'teacher_id' => $f['replacement']->id, 'room_id' => $f['room2']->id, 'reserve' => false, 'status' => 'assigned']);
+        $this->assertTrue($this->steps()['seating']['done']);
+        $duty->update(['status' => 'replaced']);
+        $this->assertFalse($this->steps()['seating']['done']);
+    }
+
+    public function test_result_filters_keep_the_admin_on_the_processing_tab(): void
+    {
+        $f = $this->fixture();
+        $this->actingAs($f['admin'])->get('/admin/marks?tab=processing')
+            ->assertOk()->assertSee('name="tab" value="processing"', false)
+            ->assertSee('Administrator workflow')->assertSee('Check marks and deadlines');
     }
 
     public function test_university_profile_is_admin_only_and_changes_the_rules(): void

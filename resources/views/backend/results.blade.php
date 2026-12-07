@@ -3,6 +3,11 @@
 @else
     @include('backend.filters')
     @if ($role === 'admin')
+        <div class="role-flow-note">
+            <strong>Calculate → Submit for review → Review → Approve → Publish</strong>
+            <p>Collect all teachers’ submitted marks before calculating. Review the calculated grades below before moving to the next stage. Publishing makes results visible to students.</p>
+            <a class="card-link" href="/admin/marks?tab=submissions">Check marks and deadlines</a>
+        </div>
         @foreach ($exams as $e)
             <x-card class="">
                 <div class="card-heading">
@@ -13,9 +18,16 @@
                         type="submit">{{ ui_text('results.copy.validate_completeness_and_calculate') }}</x-button>
                 </form>
                 @if ($e->batch && in_array($e->batch->status, ['draft', 'returned', 'submitted', 'under_review', 'approved']))
-                    @php $next=['draft'=>'submitted','returned'=>'submitted','submitted'=>'under_review','under_review'=>'approved','approved'=>'published'][$e->batch->status]; @endphp<form method="POST" action="/workflow/batch/{{ $e->batch->id }}/state">
+                    @php
+                        $next = ['draft'=>'submitted','returned'=>'submitted','submitted'=>'under_review','under_review'=>'approved','approved'=>'published'][$e->batch->status];
+                        $nextLabel = ['submitted'=>'Submit results for review','under_review'=>'Start results review','approved'=>'Approve results','published'=>'Publish results'][$next];
+                    @endphp
+                    <form method="POST" action="/workflow/batch/{{ $e->batch->id }}/state"
+                        data-confirm="true" data-confirm-title="{{ $nextLabel }}?"
+                        data-confirm-message="{{ $next === 'published' ? 'Publish results for ' . $e->name . '? Students will be able to view their results.' : 'Confirm that the results for ' . $e->name . ' are ready for this next stage.' }}"
+                        data-confirm-label="{{ $nextLabel }}">
                         @csrf<input type="hidden" name="status" value="{{ $next }}"><x-button variant="primary"
-                            class="" type="submit">Move to {{ str_replace('_', ' ', $next) }}</x-button></form>
+                            class="" type="submit">{{ $nextLabel }}</x-button></form>
                 @endif
             </x-card>
         @endforeach

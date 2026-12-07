@@ -38,7 +38,7 @@ class AssistantService
         Gate::authorize('view', $c);
         $context = $this->context($u, $intent);
         $c->messages()->create(['role' => 'user', 'content' => $question]);
-        $content = $context ? json_encode($context, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : 'No authorized records are available for this request.';
+        $content = $context ? 'Database records for '.$intent.":\n".collect($context)->map(fn ($row) => '• '.collect($row)->map(fn ($value, $key) => ucwords(str_replace('_', ' ', $key)).': '.$value)->implode(' · '))->implode("\n") : 'No authorized records are available for this request.';
         $provider = 'deterministic';
         $usage = [];
         $reserved = null;
@@ -78,7 +78,7 @@ class AssistantService
             }
         }
         if ($explain && $provider !== 'openai') {
-            $content .= "\n\nAI explanation is unavailable (".$provider.'). The records above come directly from the database.';
+            $content .= "\n\nDatabase assistant mode: the information above comes directly from your authorized records. No cloud response was needed.";
         }
 
         $values = ['role' => 'assistant', 'content' => $content, 'provider_status' => $provider, 'input_tokens' => $usage['input_tokens'] ?? 0, 'output_tokens' => $usage['output_tokens'] ?? 0];

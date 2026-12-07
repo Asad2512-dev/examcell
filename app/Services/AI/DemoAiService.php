@@ -2,6 +2,8 @@
 
 namespace App\Services\AI;
 
+use App\Models\ExamCourse;
+use App\Services\University;
 use Carbon\Carbon;
 
 /**
@@ -27,7 +29,7 @@ class DemoAiService
             'triage.recheck' => $this->rechecks($data ?? []),
             'triage.anomaly' => $this->anomalies($data ?? []),
             'assistant.command' => $this->command($data ?? []),
-            'import.extract' => ['rows' => []],
+            'import.extract' => throw new AiException('Offline import supports CSV, TSV, TXT and XLSX files. Please upload a spreadsheet instead of a scanned image or PDF.'),
             default => throw new AiException('This feature needs a valid API key and has no safe offline demo.'),
         };
     }
@@ -46,33 +48,52 @@ class DemoAiService
 
     private function dateSheet(array $payload): array
     {
-        $ctx = $payload['data'] ?? [];
-        $courses = $ctx['courses'] ?? [];
-        $rooms = $ctx['rooms'] ?? [];
-        $previousStart = $payload['previous_proposal']['entries'][0]['starts_at'] ?? null;
-        $date = Carbon::parse($previousStart ?: ($ctx['session']['starts_on'] ?? now()->toDateString()))->startOfDay()->addDays($previousStart ? 3 : 0);
-        while ($date->isWeekend()) {
-            $date->addDay();
+        $data = $payload['data'] ?? [];
+        $paper = ExamCourse::find($data['courses'][0]['id'] ?? 0);
+        if (! $paper) {
+            return ['entries' => [], 'explanation' => 'Add examination papers before generating a date sheet.'];
         }
+        $service = app(DateSheetService::class);
+        $ctx = $service->context($paper->examination);
+        $rules = $payload['rules'] ?? [];
         $entries = [];
-        foreach ($courses as $course) {
-            $needed = (int) ($course['eligible_students'] ?? 0);
-            $chosen = [];
-            $capacity = 0;
-            foreach ($rooms as $room) {
-                $chosen[] = (int) $room['id'];
-                $capacity += (int) $room['capacity'];
-                if ($capacity >= $needed) {
-                    break;
+        $included = [];
+        foreach ($ctx['courses'] as $course) {
+            $included[] = $course;
+            $partial = array_replace($ctx, ['courses' => $included]);
+            $date = Carbon::parse(max($ctx['session']['starts_on'], min(now()->toDateString(), $ctx['session']['ends_on'])))->startOfDay();
+            $found = false;
+            while ($date->toDateString() <= $ctx['session']['ends_on'] && ! $found) {
+                if (! $date->isWeekend()) {
+                    foreach (University::slots() as $time) {
+                        $start = $date->copy()->setTimeFromTimeString($time);
+                        $end = $start->copy()->addMinutes($course['duration_minutes']);
+                        $available = collect($ctx['rooms'])->filter(function ($room) use ($ctx, $start, $end) {
+                            return ! collect($ctx['room_unavailable'])->contains(fn ($u) => $u->room_id === $room->id && $u->starts_at < $end && $u->ends_at > $start)
+                                && ! collect($ctx['external'])->contains(fn ($busy) => in_array($room->id, $busy['rooms']) && $busy['starts'] < $end && $busy['ends'] > $start);
+                        })->sortByDesc('capacity');
+                        $rooms = [];
+                        $capacity = 0;
+                        foreach ($available as $room) {
+                            $rooms[] = $room->id;
+                            $capacity += $room->capacity;
+                            if ($capacity >= $course['eligible_students']) {
+                                break;
+                            }
+                        }
+                        $candidate = ['exam_course_id' => $course['id'], 'room_ids' => $rooms, 'starts_at' => $start->format('Y-m-d H:i')];
+                        if (! $service->validate(['entries' => [...$entries, $candidate]], $partial, $rules)) {
+                            $entries[] = $candidate;
+                            $found = true;
+                            break;
+                        }
+                    }
                 }
-            }
-            $entries[] = ['exam_course_id' => (int) $course['id'], 'room_ids' => $chosen, 'starts_at' => $date->format('Y-m-d').' 09:00'];
-            do {
                 $date->addDay();
-            } while ($date->isWeekend());
+            }
         }
 
-        return ['entries' => $entries, 'explanation' => 'Offline demo placed one paper per weekday at 09:00 and selected enough active room capacity. Review before approval.'];
+        return ['entries' => $entries, 'explanation' => 'Prepared from current database records using configured exam times, room capacity, availability and conflict checks. Review before approval.'];
     }
 
     private function seating(array $data): array
@@ -99,14 +120,8 @@ class DemoAiService
                             && (! $student['special_needs'] || ! $accessible || in_array((int) $seat, $accessible, true));
                     });
                     if ($candidates->isEmpty()) {
-                        $candidates = collect($unassigned)->filter(function ($id) use ($students, $allowed, $room, $seat) {
-                            $accessible = array_map('intval', $room['accessible_seats'] ?? []);
+                        $previousSection = null;
 
-                            return in_array((int) $room['id'], $allowed[(int) $students[$id]['entry_id']] ?? [], true)
-                                && (! $students[$id]['special_needs'] || ! $accessible || in_array((int) $seat, $accessible, true));
-                        });
-                    }
-                    if ($candidates->isEmpty()) {
                         continue;
                     }
                     $id = (int) $candidates->sortByDesc(fn ($candidate) => collect($unassigned)->filter(fn ($other) => (int) $students[$other]['section_id'] === (int) $students[$candidate]['section_id'])->count())->first();
@@ -125,13 +140,23 @@ class DemoAiService
         $teachers = collect($data['teachers'] ?? [])->sortBy(fn ($teacher) => [(bool) ($teacher['reserve_staff'] ?? false), (int) ($teacher['existing_duties'] ?? 0), (int) $teacher['id']])->values();
         $loads = $teachers->pluck('existing_duties', 'id')->all();
         $picked = [];
+        $assigned = [];
         foreach ($data['slots'] ?? [] as $slot) {
-            $candidate = $teachers->sortBy(fn ($teacher) => [$loads[$teacher['id']] ?? 0, (bool) ($teacher['reserve_staff'] ?? false)])->first();
+            $candidate = $teachers->filter(function ($teacher) use ($slot, $assigned) {
+                if (isset($slot['eligible_teacher_ids']) && ! in_array($teacher['id'], $slot['eligible_teacher_ids'], true)) {
+                    return false;
+                }
+                $previous = collect($assigned[$teacher['id']] ?? []);
+
+                return ! $previous->contains(fn ($other) => $other['starts_at'] < $slot['ends_at'] && $other['ends_at'] > $slot['starts_at'])
+                    && $previous->filter(fn ($other) => substr($other['starts_at'], 0, 10) === substr($slot['starts_at'], 0, 10))->count() + ($slot['existing_daily_load'][$teacher['id']] ?? 0) < $teacher['max_per_day'];
+            })->sortBy(fn ($teacher) => [$loads[$teacher['id']] ?? 0, (bool) ($teacher['reserve_staff'] ?? false)])->first();
             if (! $candidate) {
                 continue;
             }
             $picked[] = ['schedule_entry_id' => (int) $slot['schedule_entry_id'], 'room_id' => (int) $slot['room_id'], 'teacher_id' => (int) $candidate['id']];
             $loads[$candidate['id']] = ($loads[$candidate['id']] ?? 0) + 1;
+            $assigned[$candidate['id']][] = $slot;
         }
 
         return ['duties' => $picked, 'explanation' => 'Offline demo assigned the currently least-loaded active teacher and kept reserve staff later in the order.'];
@@ -184,8 +209,10 @@ class DemoAiService
         $question = strtolower((string) ($data['question'] ?? ''));
         $metric = str_contains($question, 'pass') ? 'pass_rate' : (str_contains($question, 'count') ? 'result_count' : (str_contains($question, 'grade point') ? 'average_grade_points' : 'average_percentage'));
         $group = collect(['department', 'course', 'section', 'grade', 'examination'])->first(fn ($item) => str_contains($question, $item)) ?? 'course';
+        $exam = collect($data['examinations'] ?? [])->sortByDesc(fn ($item) => mb_strlen($item['name']))->first(fn ($item) => str_contains($question, strtolower($item['name'])));
+        $department = collect($data['departments'] ?? [])->first(fn ($code) => preg_match('/(?<![a-z0-9])'.preg_quote(strtolower($code), '/').'(?![a-z0-9])/', $question));
 
-        return ['title' => ucwords(str_replace('_', ' ', $metric)).' by '.ucfirst($group), 'metric' => $metric, 'group_by' => $group, 'chart' => 'bar', 'examination_id' => null, 'department_code' => null, 'course_code' => null, 'summary' => 'Offline demo selected the closest supported report.'];
+        return ['title' => ucwords(str_replace('_', ' ', $metric)).' by '.ucfirst($group), 'metric' => $metric, 'group_by' => $group, 'chart' => 'bar', 'examination_id' => $exam['id'] ?? null, 'department_code' => $department, 'course_code' => null, 'summary' => 'Calculated from authorized database results using the selected metric and grouping.'];
     }
 
     private function announcement(array $data): array
@@ -215,8 +242,10 @@ class DemoAiService
     private function command(array $data): array
     {
         $text = strtolower((string) ($data['request'] ?? ''));
-        $exam = collect($data['examinations'] ?? [])->first();
-        $entry = collect($data['scheduled_papers'] ?? [])->first();
+        $exams = collect($data['examinations'] ?? []);
+        $exam = $exams->sortByDesc(fn ($item) => mb_strlen($item['name']))->first(fn ($item) => str_contains($text, strtolower($item['name']))) ?? $exams->first();
+        $papers = collect($data['scheduled_papers'] ?? []);
+        $entry = $papers->first(fn ($item) => preg_match('/(?<![a-z0-9])'.preg_quote(strtolower($item['course']), '/').'(?![a-z0-9])/', $text)) ?? $papers->first();
         $action = 'answer';
         $navigate = null;
         foreach (['seating', 'duties', 'report', 'announcement', 'datesheet'] as $candidate) {
@@ -224,6 +253,17 @@ class DemoAiService
                 $action = $candidate;
                 break;
             }
+        }
+        if (preg_match('/missing marks|not submitted|pending marks|late marks/', $text)) {
+            $action = 'missing_marks';
+        } elseif (str_contains($text, 'recheck')) {
+            $action = 'triage_recheck';
+        } elseif (preg_match('/anomal|findings|unusual marks/', $text)) {
+            $action = 'triage_anomaly';
+        } elseif (preg_match('/date sheet|timetable|generate.*schedule/', $text)) {
+            $action = 'datesheet';
+        } elseif (preg_match('/pass rate|average|grade distribution|how many.*result/', $text)) {
+            $action = 'report';
         }
         foreach (CommandService::NAV as $destination) {
             if (str_contains($text, str_replace('-', ' ', $destination)) && $action === 'answer') {
@@ -233,6 +273,8 @@ class DemoAiService
             }
         }
 
-        return ['action' => $action, 'exam_id' => in_array($action, ['datesheet', 'duties', 'announcement'], true) ? ($exam['id'] ?? null) : null, 'entry_id' => $action === 'seating' ? ($entry['id'] ?? null) : null, 'announcement_kind' => $action === 'announcement' ? 'schedule' : null, 'report_question' => $action === 'report' ? ($data['request'] ?? '') : null, 'navigate_to' => $navigate, 'reply' => $action === 'answer' ? 'Demo assistant is ready. Ask it to generate a date sheet, seating, duties, a report, or open an admin section.' : 'Offline demo prepared this action for your review.'];
+        $summary = $exams->isEmpty() ? 'No examinations are available in your current academic scope. Start with Academic Setup, then create an examination.' : 'Examinations in your current scope: '.$exams->map(fn ($item) => $item['name'].' ('.$item['status'].')')->implode('; ').'. '.$papers->count().' scheduled papers are available to this assistant. Ask for missing marks, a date sheet, seating, duties or a results report.';
+
+        return ['action' => $action, 'exam_id' => in_array($action, ['datesheet', 'duties', 'announcement', 'triage_recheck', 'triage_anomaly'], true) ? ($exam['id'] ?? null) : null, 'entry_id' => $action === 'seating' ? ($entry['id'] ?? null) : null, 'announcement_kind' => $action === 'announcement' ? 'schedule' : null, 'report_question' => $action === 'report' ? ($data['request'] ?? '') : null, 'navigate_to' => $navigate, 'reply' => $action === 'answer' ? $summary : 'Prepared from current database records for your review.'];
     }
 }

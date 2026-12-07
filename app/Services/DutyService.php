@@ -49,7 +49,7 @@ class DutyService
         return DB::transaction(function () use ($entry, $teacher, $reserve, $room) {
             M\User::where('role', 'teacher')->orderBy('id')->lockForUpdate()->get();
             if ($entry->examCourse->examination->status === 'archived' || $entry->starts_at->lte(now())) {
-                throw V::withMessages(['duty' => 'Archived or past paper duties are historical records.']);
+                throw V::withMessages(['duty' => 'This paper has already started or its examination is archived. Choose an upcoming paper in an active examination. To plan another sitting, create a new examination or revision with future dates.']);
             }
             $room ??= $entry->room_id;
             if (! $entry->allocatedRooms()->contains('id', $room)) {

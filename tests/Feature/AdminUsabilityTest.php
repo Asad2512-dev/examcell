@@ -24,8 +24,8 @@ class AdminUsabilityTest extends TestCase
         ];
         foreach ($pages as $name => $url) {
             $response = $this->get($url)->assertOk()->assertDontSee('@php', false);
-            if (in_array($name, ['rooms', 'datesheet', 'seating', 'invigilation'])) {
-                $response->assertSee('Exam preparation steps');
+            if (in_array($name, ['rooms', 'datesheet', 'seating', 'invigilation', 'marks'])) {
+                $response->assertSee('Administrator workflow')->assertSee('View progress and next task');
             }
             if ($name === 'datesheet') {
                 $response->assertSee('Check and allocate room')->assertSee('Need more than one room?');

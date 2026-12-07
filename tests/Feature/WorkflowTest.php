@@ -134,7 +134,8 @@ class WorkflowTest extends TestCase
         $this->submitted($f);
         $this->actingAs($f['admin']);
         $b = app(S\ResultsService::class)->calculate($f['exam']);
-        $this->actingAs($f['student'])->get('/student/my-results')->assertDontSee('Database Systems');
+        $this->actingAs($f['student'])->get('/student/my-results')
+            ->assertOk()->assertViewHas('records', fn ($records) => $records->isEmpty());
         $this->actingAs($f['admin']);
         foreach (['submitted', 'under_review', 'approved', 'published'] as $status) {
             $this->post('/workflow/batch/'.$b->id.'/state', ['status' => $status])->assertRedirect()->assertSessionHasNoErrors();
