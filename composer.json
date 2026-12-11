@@ -12,7 +12,9 @@
     "barryvdh/laravel-dompdf": "^3.1",
     "endroid/qr-code": "^5.1",
     "laravel/framework": "^12.0",
-    "openai-php/laravel": "^0.21.0"
+    "laravel/horizon": "^5.52",
+    "openai-php/laravel": "^0.21.0",
+    "predis/predis": "^3.8"
   },
   "require-dev": {
     "laravel/pint": "^1.0",

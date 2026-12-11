@@ -3,6 +3,8 @@
   "private": true,
   "description": "ExamCell frontend: Vite, Tailwind, Alpine and lazy charts",
   "scripts": {
+    "test:fyp-demo": "node tests/browser/fyp-demo.cjs",
+    "test:automation": "node tests/browser/automation.cjs",
     "test:browser": "node tests/browser/backend.cjs",
     "dev": "vite",
     "build": "vite build",

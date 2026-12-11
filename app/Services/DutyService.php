@@ -6,6 +6,7 @@ use App\Models as M;
 use App\Notifications\WorkflowNotice;
 use App\Services\AI\AiClient;
 use App\Services\AI\DutyAiService;
+use App\Services\Demo\DemoDataset;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -86,7 +87,7 @@ class DutyService
                 DB::afterCommit(fn () => $this->aiPick($repId, $teacher));
             }
             app(AuditService::class)->record('duty.requested', $req, ['deadline' => $deadline->toDateTimeString()]);
-            M\User::where('role', 'admin')->where('active', true)->get()->each(fn ($u) => $u->notify(new WorkflowNotice('48-hour duty request', 'A teacher requested replacement; review the reserve-staff proposal.', '/admin/duty-replacements')));
+            M\User::where('role', 'admin')->where('active', true)->when(DemoDataset::examination($d->scheduleEntry->examCourse->examination), fn ($q) => DemoDataset::scopeUsers($q))->get()->each(fn ($u) => $u->notify(new WorkflowNotice('48-hour duty request', 'A teacher requested replacement; review the reserve-staff proposal.', '/admin/duty-replacements')));
             $d->teacher->notify(new WorkflowNotice('Duty request submitted', 'Your current duty remains assigned until reserve cover is approved.', '/teacher/replacement-status'));
 
             return $req;
@@ -182,6 +183,9 @@ class DutyService
                 return;
             }
             $p = M\DutyReplacement::with('duty.scheduleEntry.examCourse.course')->findOrFail($replacementId);
+            if (DemoDataset::examination($p->duty->scheduleEntry->examCourse->examination)) {
+                return;
+            }
             $pick = app(DutyAiService::class)->suggestReplacement($p, $actor);
             if ($pick['candidate_id'] && $pick['candidate_id'] !== $p->candidate_id) {
                 $this->nominate($p, $pick['candidate_id'], $actor);

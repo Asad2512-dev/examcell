@@ -76,6 +76,9 @@ class ResultsService
             if ($this->complete($b->examination)) {
                 throw V::withMessages(['status' => 'Results are incomplete.']);
             }
+            if (in_array($status, ['approved', 'published']) && M\AnalysisFlag::where('examination_id', $b->examination_id)->where('type', 'statistical_outlier')->where('status', 'open')->exists()) {
+                throw V::withMessages(['status' => 'Review unresolved marks anomaly flags before approval or publication.']);
+            }
             $expected = 0;
             foreach ($b->examination->courses as $c) {
                 $expected += $c->eligible()->count();

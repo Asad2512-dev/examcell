@@ -34,6 +34,16 @@
     };
 @endphp
 
+@if ($message->role === 'assistant' && $message->provider_status)
+    <small class="badge badge-info" data-provider-status="{{ $message->provider_status }}">{{ match ($message->provider_status) {
+        'openai' => 'Live AI explanation',
+        'demo', 'local' => 'Offline demonstration · no live AI',
+        'deterministic' => 'Authorized database records · no live AI',
+        'attempting' => 'AI explanation pending',
+        default => 'Authorized records · AI unavailable',
+    } }}</small>
+@endif
+
 @if ($hasRecords)
     @if (empty($records))
         <p class="assistant-copy">No authorized records are available for this request.</p>

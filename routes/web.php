@@ -7,6 +7,7 @@ use App\Http\Controllers\AdmitVerificationController;
 use App\Http\Controllers\AiController;
 use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AutomationController;
 use App\Http\Controllers\ExamWizardController;
 use App\Http\Controllers\PeopleImportController;
 use App\Http\Controllers\RecoveryMailController;
@@ -41,6 +42,13 @@ Route::middleware(['auth', 'active', 'recovery.session', 'auth.session'])->group
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     // Administrator tools: account setup, examinations, approvals and settings.
     Route::middleware('role:admin')->group(function () {
+        Route::get('/admin/automation', [AutomationController::class, 'index']);
+        Route::post('/admin/automation/{exam}/install', [AutomationController::class, 'install']);
+        Route::post('/admin/automation/rules/{rule}', [AutomationController::class, 'rule']);
+        Route::post('/admin/automation/runs/{run}/{action}', [AutomationController::class, 'run'])->where('action', 'approve|reject|retry|cancel');
+        Route::post('/admin/automation/papers/{course}/reopen', [AutomationController::class, 'reopen']);
+        Route::post('/admin/automation/papers/{course}/lock', [AutomationController::class, 'lock']);
+        Route::post('/admin/automation/results/{batch}/schedule', [AutomationController::class, 'schedule']);
         Route::get('/admin/exams/new', [ExamWizardController::class, 'show'])->name('exam-wizard');
         Route::post('/admin/exams/new', [ExamWizardController::class, 'store'])->name('exam-wizard.save');
         Route::get('/admin/import', [PeopleImportController::class, 'show'])->name('people-import');

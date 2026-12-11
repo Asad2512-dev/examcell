@@ -1,8 +1,11 @@
 <?php
 
+use App\Jobs\DiscoverExaminationAutomation;
+use App\Models\Examination;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\BackupService;
+use App\Services\Demo\DemoLogins;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
@@ -65,7 +68,7 @@ Artisan::command('examcell:restore {archive} {target}', function () {
     }
 });
 Artisan::command('examcell:preflight', function () {
-    $checks = ['PHP 8.2+' => version_compare(PHP_VERSION, '8.2.0', '>='), 'PDO MySQL' => extension_loaded('pdo_mysql'), 'BCMath' => extension_loaded('bcmath'), 'ZIP' => extension_loaded('zip'), 'APP_KEY' => ! empty(config('app.key')), 'Private storage writable' => is_writable(storage_path('app')), 'Queue driver configured' => in_array(config('queue.default'), ['database', 'sync'])];
+    $checks = ['PHP 8.2+' => version_compare(PHP_VERSION, '8.2.0', '>='), 'PDO MySQL' => extension_loaded('pdo_mysql'), 'BCMath' => extension_loaded('bcmath'), 'ZIP' => extension_loaded('zip'), 'APP_KEY' => ! empty(config('app.key')), 'Private storage writable' => is_writable(storage_path('app')), 'Queue driver configured' => in_array(config('queue.default'), ['database', 'sync', 'redis'])];
     foreach ($checks as $name => $pass) {
         $this->line(($pass ? 'PASS ' : 'FAIL ').$name);
     }try {
@@ -83,3 +86,25 @@ Artisan::command('examcell:preflight', function () {
 Schedule::command('examcell:backup')->dailyAt('02:00')->withoutOverlapping();
 
 Schedule::command('auth:clear-resets')->hourly()->withoutOverlapping();
+
+Artisan::command('examcell:automation', function () {
+    if (! config('automation.enabled')) {
+        $this->info('Automation disabled.');
+
+        return;
+    }
+    Examination::where('status', '!=', 'archived')->whereHas('courses')->eachById(function ($exam) {
+        DiscoverExaminationAutomation::dispatch($exam->id)->afterCommit();
+    });
+    $this->info('Automation discovery queued for active examinations.');
+});
+Schedule::command('examcell:automation')->everyFiveMinutes()->withoutOverlapping(10);
+if (config('queue.default') === 'redis') {
+    Schedule::command('horizon:snapshot')->everyFiveMinutes()->withoutOverlapping();
+}
+Schedule::command('queue:prune-batches --hours=168')->daily()->withoutOverlapping();
+
+Artisan::command('examcell:demo-logins', function () {
+    app(DemoLogins::class)->apply();
+    $this->info('Demonstration logins updated; prior demo identities preserved.');
+});

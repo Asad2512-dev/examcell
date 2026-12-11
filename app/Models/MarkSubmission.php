@@ -13,4 +13,9 @@ class MarkSubmission extends Model
     protected $guarded = ['id'];
 
     protected $casts = [];
+
+    public function examCourse()
+    {
+        return $this->belongsTo(ExamCourse::class);
+    }
 }

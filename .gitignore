@@ -12,3 +12,5 @@ storage/app/private/*
 /bootstrap/cache/*.php
 
 /storage/framework/testing/
+
+/storage/framework/testing-*.lock

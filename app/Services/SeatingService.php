@@ -20,17 +20,30 @@ class SeatingService
     private function assignments(M\ScheduleEntry $entry): array
     {
         $students = $entry->examCourse->eligible()->with('student.profile')->orderBy('student_id')->get()->values();
+        $students = $students->sortByDesc(fn ($en) => (bool) $en->student->profile?->special_needs)->values();
         $rows = [];
-        $offset = 0;
         $taken = $this->takenByOthers($entry);
-        foreach ($entry->allocatedRooms()->sortBy('id') as $room) {
-            for ($seat = 1; $seat <= $room->capacity && $offset < $students->count(); $seat++) {
-                if (isset($taken[$room->id.':'.$seat])) {
-                    continue;
+        foreach ($students as $en) {
+            $needs = (bool) $en->student->profile?->special_needs;
+            $chosen = null;
+            foreach ($entry->allocatedRooms()->sortBy('id') as $room) {
+                $accessible = array_map('intval', $room->accessible_seats ?? []);
+                for ($seat = 1; $seat <= $room->capacity; $seat++) {
+                    if (isset($taken[$room->id.':'.$seat]) || ! $room->layout()->position($seat)) {
+                        continue;
+                    }
+                    if ($needs && ! in_array($seat, $accessible, true)) {
+                        continue;
+                    }
+                    $chosen = ['student_id' => $en->student_id, 'student' => $en->student->name, 'roll' => $en->student->profile?->roll_number, 'room_id' => $room->id, 'room' => $room->name, 'seat_number' => $seat];
+                    $taken[$room->id.':'.$seat] = true;
+                    break 2;
                 }
-                $en = $students[$offset++];
-                $rows[] = ['student_id' => $en->student_id, 'student' => $en->student->name, 'roll' => $en->student->profile?->roll_number, 'room_id' => $room->id, 'room' => $room->name, 'seat_number' => $seat];
             }
+            if (! $chosen) {
+                throw V::withMessages(['seats' => $needs ? 'Insufficient configured accessible seating. Configure accessible seats in the allocated rooms.' : 'Insufficient free seats in the allocated rooms.']);
+            }
+            $rows[] = $chosen;
         }
 
         return $rows;
@@ -63,7 +76,9 @@ class SeatingService
             if ($override !== null) {
                 $this->assertValidOverride($entry, $override);
             }
-            foreach ($override ?? $this->assignments($entry) as $seat) {
+            $rows = $override ?? $this->assignments($entry);
+            $this->assertValidOverride($entry, $rows);
+            foreach ($rows as $seat) {
                 $plan->seats()->create(collect($seat)->only('student_id', 'room_id', 'seat_number')->all());
             }
             app(AuditService::class)->record('seating.allocated', $plan, ['previous' => $old, 'revision' => $plan->revision, 'count' => $students->count()]);
@@ -80,6 +95,16 @@ class SeatingService
         $given = collect($rows)->pluck('student_id')->map(fn ($i) => (int) $i)->sort()->values()->all();
         $taken = collect($rows)->map(fn ($r) => $r['room_id'].':'.$r['seat_number']);
         $bad = collect($rows)->contains(fn ($r) => ! $rooms->has($r['room_id']) || $r['seat_number'] < 1 || $r['seat_number'] > $rooms[$r['room_id']]->capacity);
+        $special = $entry->examCourse->eligible()->whereHas('student.profile', fn ($q) => $q->where('special_needs', true))->pluck('student_id');
+        foreach ($rows as $row) {
+            $room = $rooms->get($row['room_id']);
+            if ($room && ! $room->layout()->position((int) $row['seat_number'])) {
+                $bad = true;
+            }
+            if ($special->contains((int) $row['student_id']) && ! in_array((int) $row['seat_number'], array_map('intval', $room?->accessible_seats ?? []), true)) {
+                $bad = true;
+            }
+        }
         if ($given !== $expected || $taken->unique()->count() !== $taken->count() || $bad) {
             throw V::withMessages(['seats' => 'The seat layout is incomplete, duplicates a seat, or exceeds room capacity.']);
         }

@@ -24,7 +24,8 @@
         'high',
         'missing'
             => 'danger',
-        'submitted', 'medium' => 'info',
+        'submitted', 'medium', 'queued', 'running', 'generating cards' => 'info',
+        'awaiting approval', 'retrying', 'locked after deadline' => 'warning',
         default => 'neutral',
     };
 @endphp

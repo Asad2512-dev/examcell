@@ -1,0 +1,2 @@
+# Install as the application user; adjust path/PHP binary. Uses configured university timezone.
+* * * * * cd /var/www/examcell && /usr/bin/php artisan schedule:run >> /var/log/examcell-scheduler.log 2>&1

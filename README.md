@@ -294,3 +294,11 @@ After signing in, the **Dashboard** shows your next step. The order is: your uni
 - **Your university** (menu: Tools): name, time zone, terms, exam start times, top grade point, duty limit.
 - **Add many from a spreadsheet**: on the Teachers and Students pages. Download the template, fill it in, upload, check the preview, and confirm. Only rows without problems are added.
 - **New examination**: Exams → New examination. Pick the classes and papers; marks breakdowns are created for you.
+
+### Examination automation
+
+The administrator Automation Center is at `/admin/automation`. See [Examination automation](docs/Examination-Automation.md) for rules, approval boundaries, migrations, development workers, Redis/Horizon, Cron/Supervisor, verification and the changed-file inventory.
+
+### Ready-to-present local FYP dataset
+
+Run `php artisan examcell:demo-setup` to add and execute the isolated, resumable FYP demonstration and start its local runtime. See [FYP demonstration](docs/FYP-Demonstration.md) for the dedicated local accounts, scenarios, isolation safeguards and verification. Existing records and passwords are preserved.

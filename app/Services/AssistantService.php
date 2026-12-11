@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models as M;
+use App\Services\Demo\DemoDataset;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
@@ -43,7 +44,9 @@ class AssistantService
         $usage = [];
         $reserved = null;
         if ($explain && $context) {
-            if (! config('services.openai.enabled') || ! config('services.openai.key')) {
+            if (DemoDataset::user($u)) {
+                $provider = 'demo';
+            } elseif (! config('services.openai.enabled') || ! config('services.openai.key')) {
                 $provider = 'not_configured';
             } elseif (! ($reserved = $this->reserveBudget($u, $c))) {
                 $provider = 'daily_limit';

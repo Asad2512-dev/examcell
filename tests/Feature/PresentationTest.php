@@ -30,7 +30,7 @@ class PresentationTest extends TestCase
         $pages = (new ScreenCatalog)->all();
         $keys = array_map(fn ($p) => $p['role'].':'.$p['slug'], $pages);
         $this->assertCount(count(array_unique($keys)), $keys);
-        foreach (['admin' => 14, 'teacher' => 7, 'student' => 6] as $role => $count) {
+        foreach (['admin' => 15, 'teacher' => 7, 'student' => 6] as $role => $count) {
             $this->assertCount($count, WorkspaceNavigation::groups($role));
         }
         foreach (['admin', 'teacher', 'student'] as $role) {

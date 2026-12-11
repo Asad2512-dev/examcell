@@ -35,8 +35,8 @@ class WorkspaceNavigationTest extends TestCase
         foreach ($expected as $role => $labels) {
             $this->assertSame($labels, array_column(Workspaces::definition($role), 'label'));
             $html = $this->actingAs($f[$role])->get('/'.$role.'/'.$role.'-dashboard')->assertOk()->getContent();
-            // The administrator also has a "Your university" link under Tools.
-            $this->assertSame(count($labels) + ($role === 'admin' ? 1 : 0), preg_match_all('/class="nav-item[ "]/', $html), $role.' sidebar items');
+            // The administrator also has "Your university" and "Automation" links under Tools.
+            $this->assertSame(count($labels) + ($role === 'admin' ? 2 : 0), preg_match_all('/class="nav-item[ "]/', $html), $role.' sidebar items');
             $this->assertStringNotContainsString('<details class="nav-group"', $html);
         }
     }

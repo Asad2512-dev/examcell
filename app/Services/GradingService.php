@@ -28,6 +28,9 @@ class GradingService
             if (! $m || ($m->score === null && ! $m->absent)) {
                 throw V::withMessages(['marks' => 'Missing marks cannot be calculated as zero.']);
             }
+            if (bccomp((string) $comp->maximum, '0', 2) <= 0 || ($m->absent && $m->score !== null) || (! $m->absent && (! is_numeric($m->score) || bccomp((string) $m->score, '0', 2) < 0 || bccomp((string) $m->score, (string) $comp->maximum, 2) > 0))) {
+                throw V::withMessages(['marks' => 'Invalid marks or component maximum; correct and validate before calculating.']);
+            }
             $absent = $absent || $m->absent;
             $score = $m->absent ? '0' : (string) $m->score;
             $weighted = bcadd($weighted, bcmul(bcdiv($score, (string) $comp->maximum, 12), (string) $comp->weight, 12), 12);

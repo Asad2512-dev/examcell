@@ -78,7 +78,7 @@ class AcademicContext
             M\DutyReplacement::class, M\DutyRequest::class => $query->whereIn('duty_assignment_id', $duties),
             M\RecheckRequest::class => $query->whereIn('calculated_result_id', $results),
             M\ResultCorrection::class => $query->whereIn('mark_id', M\Mark::whereIn('assessment_component_id', $components)->select('id')),
-            M\ResultBatch::class, M\AdmitGenerationRun::class => $query->whereIn('examination_id', $exams),
+            M\AutomationRule::class, M\AutomationRun::class, M\ResultBatch::class, M\AdmitGenerationRun::class => $query->whereIn('examination_id', $exams),
             M\AdmitCard::class => $query->whereIn('examination_id', $exams)->when($semesterId, fn ($q) => $q->whereIn('student_id', M\Enrollment::whereIn('section_id', $sections)->select('student_id'))),
             M\AnalysisFlag::class => $query->whereIn('examination_id', $exams)->when($semesterId, fn ($q) => $q->where(fn ($students) => $students->whereNull('student_id')->orWhereIn('student_id', M\Enrollment::whereIn('section_id', $sections)->select('student_id')))),
             M\AuditLog::class => $this->audit($query, $user),
@@ -117,7 +117,7 @@ class AcademicContext
             M\AssessmentComponent::class, M\MarksSubmissionDeadline::class, M\MarkSubmission::class,
             M\Mark::class, M\CalculatedResult::class, M\SeatingPlan::class, M\SeatAssignment::class,
             M\DutyAssignment::class, M\DutyRequest::class, M\DutyReplacement::class, M\RecheckRequest::class,
-            M\ResultCorrection::class, M\ResultBatch::class, M\AdmitGenerationRun::class, M\AdmitCard::class, M\AnalysisFlag::class];
+            M\AutomationRule::class, M\AutomationRun::class, M\ResultCorrection::class, M\ResultBatch::class, M\AdmitGenerationRun::class, M\AdmitCard::class, M\AnalysisFlag::class];
     }
 
     private function sections(array $state): Builder
@@ -145,7 +145,7 @@ class AcademicContext
             M\AssessmentComponent::class, M\MarksSubmissionDeadline::class, M\MarkSubmission::class,
             M\Mark::class, M\CalculatedResult::class, M\SeatingPlan::class, M\SeatAssignment::class,
             M\DutyAssignment::class, M\DutyRequest::class, M\DutyReplacement::class, M\RecheckRequest::class,
-            M\ResultCorrection::class, M\ResultBatch::class, M\AdmitGenerationRun::class, M\AdmitCard::class, M\AnalysisFlag::class];
+            M\AutomationRule::class, M\AutomationRun::class, M\ResultCorrection::class, M\ResultBatch::class, M\AdmitGenerationRun::class, M\AdmitCard::class, M\AnalysisFlag::class];
 
         return $query->where(function ($q) use ($types, $user) {
             $q->whereNull('entity_type')->orWhereNotIn('entity_type', $types);

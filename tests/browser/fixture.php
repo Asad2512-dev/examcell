@@ -15,6 +15,7 @@ $app->make(Kernel::class)->bootstrap();
 if (config('database.default') !== 'mysql' || ! str_ends_with(config('database.connections.mysql.database'), '_test')) {
     throw new RuntimeException('Browser fixtures require a dedicated MySQL database ending in _test.');
 }
+config(['queue.default' => 'database']);
 $harness = new class
 {
     use Fixture;

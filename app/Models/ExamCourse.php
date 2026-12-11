@@ -11,7 +11,7 @@ class ExamCourse extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['maximum' => 'decimal:2', 'passing' => 'decimal:2', 'marks_due_at' => 'immutable_datetime'];
+    protected $casts = ['maximum' => 'decimal:2', 'passing' => 'decimal:2', 'marks_due_at' => 'immutable_datetime', 'lock_marks_after_deadline' => 'boolean', 'marks_reopened_until' => 'immutable_datetime'];
 
     public function examination()
     {

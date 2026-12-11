@@ -12,7 +12,7 @@ class ResultBatch extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['published_at' => 'datetime'];
+    protected $casts = ['published_at' => 'datetime', 'publish_at' => 'immutable_datetime'];
 
     public function examination()
     {

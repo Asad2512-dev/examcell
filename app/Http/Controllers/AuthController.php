@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
+use App\Models\AcademicSession;
 use App\Repositories\Contracts\UserRepositoryInterface;
+use App\Services\AcademicContext;
 use App\Services\AuditService;
+use App\Services\Demo\DemoDataset;
 use App\Services\PasswordRecovery;
 use App\Services\RecoveryMail;
 use Illuminate\Http\Request;
@@ -38,6 +41,12 @@ class AuthController
         $r->session()->regenerate();
         $r->session()->put('password_hash_web', $user->getAuthPassword());
         $r->session()->forget('password_recovery');
+        if ($user->role === 'admin' && DemoDataset::user($user)) {
+            $demoSession = AcademicSession::where('name', DemoDataset::SESSION)->first();
+            if ($demoSession) {
+                $r->session()->put(AcademicContext::SESSION_KEY, ['user_id' => $user->id, 'session_id' => $demoSession->id, 'semester_id' => null]);
+            }
+        }
         app(AuditService::class)->record('auth.login', $r->user());
 
         return redirect('/'.$r->user()->role.'/'.$r->user()->role.'-dashboard');

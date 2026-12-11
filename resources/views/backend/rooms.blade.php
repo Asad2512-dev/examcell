@@ -63,8 +63,7 @@
 <x-card title="Your rooms"
     description="AI-ready rooms have a physical grid. Capacity-only rooms still work and can be upgraded at any time."
     id="room-directory">
-    <x-slot:actions><x-button href="/admin/exams?tab=datesheet" icon="arrow">Continue to date
-            sheet</x-button></x-slot:actions>
+    <x-slot:actions><x-button href="/admin/exams?tab=datesheet" icon="arrow">Continue to date sheet</x-button></x-slot:actions>
     <form method="GET" action="/admin/rooms" class="room-search">
         <x-input name="q" label="Find a room" :value="request('q')" placeholder="Search by room name" />
         <x-button type="submit" variant="secondary" icon="search">Search</x-button>

@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Storage;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** Keep independent PHPUnit processes from resetting the same isolated schema concurrently. */
+    protected static $databaseLock;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -22,6 +25,14 @@ abstract class TestCase extends BaseTestCase
         $app->make(Kernel::class)->bootstrap();
         if (config('database.default') !== 'mysql' || ! str_ends_with(config('database.connections.mysql.database'), '_test')) {
             throw new \RuntimeException('Refusing destructive tests: use a dedicated MySQL database ending in _test.');
+        }
+
+        if (! self::$databaseLock) {
+            $lockPath = storage_path('framework/testing-'.hash('sha256', config('database.connections.mysql.database')).'.lock');
+            self::$databaseLock = fopen($lockPath, 'c');
+            if (! self::$databaseLock || ! flock(self::$databaseLock, LOCK_EX)) {
+                throw new \RuntimeException('Unable to lock isolated test database.');
+            }
         }
 
         Carbon::setTestNow(Carbon::parse('2026-10-12 08:00:00', 'Asia/Karachi'));

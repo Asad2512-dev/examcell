@@ -44,13 +44,15 @@ class Settings
 
     /** Notification events an admin can switch off, with the notice titles each covers. */
     public const EVENTS = [
+        'automation' => ['Automation approvals, failures and summaries', ['Automation approval requested', 'Automation failed', 'Examination summary', 'Date sheet ready for review', 'Arrangements ready for review', 'Results ready for review']],
+        'reminders' => ['Examination and marks reminders', ['Examination reminder', 'Duty reminder', 'Marks submission reminder', 'Overdue marks']],
         'schedule' => ['Exam schedule published', ['Exam schedule published']],
         'results' => ['Results published or corrected', ['Results published', 'Published result corrected']],
         'duties' => ['Duty assignments and cover', ['Duty assigned', 'Replacement duty assigned', 'Duty request approved', 'Duty request rejected', 'Duty request submitted']],
         'duty_requests' => ['Admin alerts for duty requests and AI suggestions', ['48-hour duty request', 'AI replacement suggestion']],
         'marks' => ['Marks returned to teachers', ['Marks returned']],
         'rechecks' => ['Rechecking decisions', ['Recheck updated']],
-        'admit' => ['Admit card generation', ['Admit card generation completed', 'Admit card generation failed']],
+        'admit' => ['Admit card generation', ['Admit card generation completed', 'Admit card generation failed', 'Admit card available']],
     ];
 
     public static function noticeEnabled(string $title): bool

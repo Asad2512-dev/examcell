@@ -9,14 +9,56 @@
     "src": "node_modules/chart.js/dist/chart.js",
     "isDynamicEntry": true
   },
+  "public/assets/fonts/Inter-Bold.ttf": {
+    "file": "assets/Inter-Bold-DJlYPwri.ttf",
+    "src": "public/assets/fonts/Inter-Bold.ttf"
+  },
+  "public/assets/fonts/Inter-Bold.woff": {
+    "file": "assets/Inter-Bold-DufW_dsu.woff",
+    "src": "public/assets/fonts/Inter-Bold.woff"
+  },
+  "public/assets/fonts/Inter-Medium.ttf": {
+    "file": "assets/Inter-Medium-DvphOyYU.ttf",
+    "src": "public/assets/fonts/Inter-Medium.ttf"
+  },
+  "public/assets/fonts/Inter-Medium.woff": {
+    "file": "assets/Inter-Medium-CzMtop8L.woff",
+    "src": "public/assets/fonts/Inter-Medium.woff"
+  },
+  "public/assets/fonts/Inter-Regular.ttf": {
+    "file": "assets/Inter-Regular-BMa5IoM-.ttf",
+    "src": "public/assets/fonts/Inter-Regular.ttf"
+  },
+  "public/assets/fonts/Inter-Regular.woff": {
+    "file": "assets/Inter-Regular-Cqh48ztc.woff",
+    "src": "public/assets/fonts/Inter-Regular.woff"
+  },
+  "public/assets/fonts/Inter-SemiBold.ttf": {
+    "file": "assets/Inter-SemiBold-BEUPqj-s.ttf",
+    "src": "public/assets/fonts/Inter-SemiBold.ttf"
+  },
+  "public/assets/fonts/Inter-SemiBold.woff": {
+    "file": "assets/Inter-SemiBold-lh35E3PT.woff",
+    "src": "public/assets/fonts/Inter-SemiBold.woff"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-CSSw4PLQ.css",
+    "file": "assets/app-Rey-G88x.css",
     "name": "app",
     "names": [
       "app.css"
     ],
     "src": "resources/css/app.css",
-    "isEntry": true
+    "isEntry": true,
+    "assets": [
+      "assets/Inter-Regular-Cqh48ztc.woff",
+      "assets/Inter-Regular-BMa5IoM-.ttf",
+      "assets/Inter-Medium-CzMtop8L.woff",
+      "assets/Inter-Medium-DvphOyYU.ttf",
+      "assets/Inter-SemiBold-lh35E3PT.woff",
+      "assets/Inter-SemiBold-BEUPqj-s.ttf",
+      "assets/Inter-Bold-DufW_dsu.woff",
+      "assets/Inter-Bold-DJlYPwri.ttf"
+    ]
   },
   "resources/css/auth-reference.css": {
     "file": "assets/auth-reference-C8-R-R9H.css",

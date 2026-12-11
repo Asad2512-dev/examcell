@@ -89,9 +89,9 @@ class SchedulingService
         });
     }
 
-    public function generate(M\Examination $exam, string $from, int $days): array
+    public function generate(M\Examination $exam, string $from, int $days, ?array $roomIds = null): array
     {
-        return DB::transaction(function () use ($exam, $from, $days) {
+        return DB::transaction(function () use ($exam, $from, $days, $roomIds) {
             M\Examination::whereKey($exam->id)->lockForUpdate()->first();
             $saved = [];
             foreach ($exam->courses()->orderBy('id')->get() as $c) {
@@ -105,7 +105,7 @@ class SchedulingService
                         $start = Carbon::parse($from)->startOfDay()->addDays($day)->setTime($hour, $minute);
                         $end = $start->copy()->addMinutes($c->duration_minutes);
                         $pool = [];
-                        foreach (M\Room::where('active', true)->orderByDesc('capacity')->orderBy('id')->get() as $room) {
+                        foreach (M\Room::where('active', true)->when($roomIds !== null, fn ($q) => $q->whereIn('id', $roomIds))->orderByDesc('capacity')->orderBy('id')->get() as $room) {
                             $errors = $this->conflicts($c, $room, $start, $end);
                             $blocking = array_filter($errors, fn ($e) => ! str_contains($e, 'capacity'));
                             if (! $blocking) {

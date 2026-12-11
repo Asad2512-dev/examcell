@@ -17,6 +17,11 @@ class MarksService
         return DB::transaction(function () use ($c, $rows, $actor, $submit) {
             M\Examination::whereKey($c->examination_id)->lockForUpdate()->first();
             $c = M\ExamCourse::lockForUpdate()->findOrFail($c->id);
+            $teacher = M\User::findOrFail($actor);
+            $due = $c->submissionDeadlineFor($teacher);
+            if ($teacher->role !== 'admin' && $c->lock_marks_after_deadline && $due?->isPast() && ! $c->marks_reopened_until?->isFuture()) {
+                throw V::withMessages(['marks' => 'Marks entry is locked after the deadline. Ask an administrator to reopen it with a recorded reason.']);
+            }
             $batch = M\ResultBatch::where('examination_id', $c->examination_id)->lockForUpdate()->first();
             if ($batch && in_array($batch->status, ['approved', 'published'])) {
                 throw V::withMessages(['marks' => 'Approved and published results are locked.']);

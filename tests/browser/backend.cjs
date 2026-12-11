@@ -8,7 +8,7 @@ const server = spawn(
   process.env.PHP_BINARY || "php",
   [
     "-S",
-    "127.0.0.1:8000",
+    "127.0.0.1:8013",
     path.join(
       app,
       "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php",
@@ -38,12 +38,12 @@ process.on("exit", () => server.kill());
   });
   page.on("pageerror", (e) => errors.push(e.message));
   const visit = async (p) => {
-    const res = await page.goto("http://127.0.0.1:8000" + p);
+    const res = await page.goto("http://127.0.0.1:8013" + p);
     assert.equal(res.status(), 200, `${p} HTTP ${res.status()}`);
   };
   for (let i = 0; i < 30; i++) {
     try {
-      await page.goto("http://127.0.0.1:8000/sign-in");
+      await page.goto("http://127.0.0.1:8013/sign-in");
       break;
     } catch {
       await new Promise((r) => setTimeout(r, 100));
@@ -51,20 +51,21 @@ process.on("exit", () => server.kill());
   }
   async function login(email) {
     await visit("/sign-in");
-    await page.locator("[name=email]").fill(email);
-    await page.locator("[name=password]").fill("TestPassword2026!");
+    await page.locator("input[type=email]").fill(email);
+    await page.locator("input[type=password]").fill("TestPassword2026!");
     await page.locator("button[type=submit]").click();
     await page.waitForURL("**/*-dashboard");
   }
   async function logout() {
     await page.locator("[data-toggle-profile]").click();
-    await page.locator(".profile-menu button").click();
-    await page.waitForURL("**/sign-in");
+    await page.locator('form[action$="/logout"] button[type="submit"]').click();
+    await page.locator("#confirm-dialog[open] #confirm-submit").click();
+    await page.waitForURL("**/sign-in").catch(async e => { throw new Error("Logout ended at " + page.url() + ": " + (await page.locator("main").textContent()).slice(0,500)); });
   }
   await login("admin@example.test");
   pass("Session login derives administrator role");
   const missingCsrf = await page.request.post(
-    "http://127.0.0.1:8000/manage/departments",
+    "http://127.0.0.1:8013/manage/departments",
     { data: { name: "Tampered", code: "X" } },
   );
   assert.equal(missingCsrf.status(), 419);
@@ -72,7 +73,7 @@ process.on("exit", () => server.kill());
   await visit("/admin/departments");
   const form = page.locator('form[action*="/manage/departments"]');
   await form.locator("[name=name]").fill("Browser department");
-  await form.locator("[name=code]").fill("BROWSER");
+  await form.locator("[name=code]").fill("BROWSER" + Date.now());
   await form.locator("button").click();
   await page.waitForURL("**/records?resource=departments");
   await page.reload();
@@ -81,15 +82,16 @@ process.on("exit", () => server.kill());
   );
   pass("Blade create form persists in MySQL after reload");
   await visit("/admin/date-sheet-list");
+  await page.getByRole("link", { name: "View date sheet", exact: true }).first().click();
   assert(
-    (await page.locator("table").textContent()).includes("Database Systems"),
+    (await page.locator("main").textContent()).includes("Database Systems"),
   );
   pass("Schedule reads published database entries");
   await visit("/admin/duty-allocation-overview");
-  assert((await page.locator("table").textContent()).includes("Teacher"));
+  assert((await page.locator("main").textContent()).includes("Teacher"));
   pass("Duties read actual assignments");
   const report = await page.request.get(
-    "http://127.0.0.1:8000/reports/results?format=pdf",
+    "http://127.0.0.1:8013/reports/results?format=pdf",
   );
   assert.equal(report.status(), 200);
   assert((await report.body()).subarray(0, 4).equals(Buffer.from("%PDF")));
@@ -97,17 +99,19 @@ process.on("exit", () => server.kill());
   await logout();
   await login("teacher@example.test");
   await visit("/teacher/marks-entry");
-  assert((await page.locator("table").textContent()).includes("Student One"));
+  assert((await page.locator("main").textContent()).includes("Student One"));
   assert(
     await page.getByRole("button", { name: "Submit and lock" }).isDisabled(),
   );
   pass("Teacher marks show submitted records and lock editing");
   await visit("/teacher/invigilation-duties");
   const request = page.locator('form[action$="/request"]').first();
+  await request.locator("xpath=..").locator("summary").click();
   await request
     .locator("textarea")
     .fill("I need reserve cover for an academic commitment.");
   await request.locator("button").click();
+  if (await page.locator("#confirm-dialog[open]").count()) await page.locator("#confirm-submit").click();
   await page.waitForLoadState();
   assert((await page.locator("main").textContent()).includes("pending"));
   pass("Teacher submits a duty request before the 48-hour deadline");
@@ -118,6 +122,7 @@ process.on("exit", () => server.kill());
     .locator('form[action*="/workflow/replacement/"][action$="/approve"]')
     .first();
   await approval.locator("button").click();
+  if (await page.locator("#confirm-dialog[open]").count()) await page.locator("#confirm-submit").click();
   await page.waitForLoadState();
   assert((await page.locator("main").textContent()).includes("approved"));
   pass("Administrator approves reserve cover through Blade form");
@@ -132,7 +137,7 @@ process.on("exit", () => server.kill());
         (await page.locator("body").textContent()).slice(0, 1800),
     );
   const backup = await page.request.get(
-    "http://127.0.0.1:8000" +
+    "http://127.0.0.1:8013" +
       (await page
         .locator('a[href^="/download/backup/"]')
         .first()
@@ -144,8 +149,8 @@ process.on("exit", () => server.kill());
   await logout();
   await login("replacement@example.test");
   await visit("/teacher/invigilation-duties");
-  assert((await page.locator("table").textContent()).includes("CS301"));
-  assert((await page.locator("table").textContent()).includes("Primary cover"));
+  assert((await page.locator("main").textContent()).includes("CS301"));
+  assert((await page.locator("main").textContent()).includes("Primary invigilation cover"));
   pass("Reserve staff portal shows approved replacement duty");
   await logout();
   await login("teacher@example.test");
@@ -153,7 +158,7 @@ process.on("exit", () => server.kill());
   assert((await page.locator("main").textContent()).includes("approved"));
   pass("Original teacher sees approved request history");
   const adminDenied = await page.goto(
-    "http://127.0.0.1:8000/admin/student-directory",
+    "http://127.0.0.1:8013/admin/student-directory",
   );
   assert.equal(adminDenied.status(), 403);
   pass("Teacher direct administrator URL denied");
@@ -161,17 +166,17 @@ process.on("exit", () => server.kill());
   await logout();
   await login("one@example.test");
   await visit("/student/my-results");
-  const results = await page.locator("table").textContent();
+  const results = await page.locator("main").textContent();
   assert(results.includes("86.00"));
   assert(!results.includes("Student Two"));
   pass("Student sees own published results only");
   await visit("/student/seating-plan");
-  assert((await page.locator("table").textContent()).includes("Student One"));
-  assert(!(await page.locator("table").textContent()).includes("Student Two"));
+  assert((await page.locator("main").textContent()).includes("Student One"));
+  assert(!(await page.locator("main").textContent()).includes("Student Two"));
   pass("Student seat lookup is scoped to authenticated identity");
   await visit("/student/admit-card");
   const card = await page.request.get(
-    "http://127.0.0.1:8000" +
+    "http://127.0.0.1:8013" +
       (await page.locator('a[href^="/download/admit/"]').getAttribute("href")),
   );
   assert.equal(card.status(), 200);
@@ -183,11 +188,7 @@ process.on("exit", () => server.kill());
   await page.locator("[name=explain]").check();
   await page.getByRole("button", { name: "Retrieve and answer" }).click();
   await page.waitForURL("**/*conversation_id=*");
-  assert(
-    (await page.locator(".chat-messages").textContent()).includes(
-      "not_configured",
-    ),
-  );
+  assert.equal(await page.locator('[data-provider-status="not_configured"]').count(), 1);
   assert(
     !(await page.locator(".chat-messages").textContent()).includes(
       "Student Two",
@@ -209,8 +210,10 @@ process.on("exit", () => server.kill());
   );
   await visit("/student/my-results");
   const recheck = page.locator("tbody form").first();
+  await recheck.locator("xpath=..").locator("summary").click();
   await recheck.locator("textarea").fill("Please verify the answer recount.");
   await recheck.locator("button").click();
+  if (await page.locator("#confirm-dialog[open]").count()) await page.locator("#confirm-submit").click();
   await page.waitForLoadState();
   await visit("/student/rechecking-requests");
   assert(
@@ -245,7 +248,7 @@ process.on("exit", () => server.kill());
       .evaluate((b) => b.classList.contains("nav-open")),
   );
   await page
-    .locator("[data-close-nav]")
+    .locator(".nav-overlay[data-close-nav]")
     .click({ position: { x: 380, y: 100 } });
   pass("Mobile navigation drawer opens and closes");
   assert.deepEqual(errors, []);

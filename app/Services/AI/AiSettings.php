@@ -4,12 +4,17 @@ namespace App\Services\AI;
 
 use App\Models\AiSetting;
 use App\Models\AiUsage;
+use App\Services\Demo\DemoDataset;
 use Illuminate\Support\Facades\Schema;
 
 class AiSettings
 {
     public function keyConfigured(): bool
     {
+        if (DemoDataset::user(auth()->user())) {
+            return false;
+        }
+
         return trim((string) config('openai.api_key')) !== '';
     }
 

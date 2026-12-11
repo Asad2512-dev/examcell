@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Events\ExaminationChanged;
+use App\Listeners\QueueExaminationAutomation;
 use App\Models\AdmitCard;
 use App\Models\CalculatedResult;
 use App\Models\Conversation;
@@ -22,9 +24,11 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Horizon\Horizon;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,6 +40,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(ExaminationChanged::class, QueueExaminationAutomation::class);
+        Horizon::auth(fn ($request) => config('queue.default') === 'redis' && $request->user()?->active && $request->user()?->role === 'admin');
         Gate::policy(ExamCourse::class, ExamCoursePolicy::class);
         Gate::policy(CalculatedResult::class, CalculatedResultPolicy::class);
         Gate::policy(AdmitCard::class, AdmitCardPolicy::class);

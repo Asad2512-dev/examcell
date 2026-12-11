@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models as M;
+use App\Services\Demo\DemoDataset;
 use Illuminate\Support\Collection;
 
 /**
@@ -25,7 +26,7 @@ class ExamCycle
     {
         $context = app(AcademicContext::class);
         $exams = $context->apply(M\Examination::query())->where('status', '!=', 'archived')->orderByDesc('id')->get(['id', 'name', 'status', 'type', 'admit_enabled']);
-        $exam = ($examId ? $exams->firstWhere('id', $examId) : null) ?? $exams->first();
+        $exam = ($examId ? $exams->firstWhere('id', $examId) : null) ?? (DemoDataset::user(auth()->user()) ? ($exams->firstWhere('name', 'FYP DEMO — Upcoming Finals') ?? $exams->first()) : $exams->first());
 
         $steps = [
             $this->university(),
